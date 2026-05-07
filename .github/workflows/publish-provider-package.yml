@@ -52,7 +52,7 @@ jobs:
       - name: Vendor Dependencies
         run: make vendor vendor.check
 
-      - name: Find the Go version
+      - name: Resolve version
         id: version
         run: |
           if [ -n "${{ github.event.inputs.version }}" ]; then
@@ -63,29 +63,21 @@ jobs:
 
       - name: Build Artifacts
         run: |-
-          make -j2 XPKG_REG_ORGS="ghcr.io/${{ github.repository_owner }}" XPKG_REG_ORGS_NO_PROMOTE="ghcr.io/${{ github.repository_owner }}" BRANCH_NAME="main" VERSION="${{ steps.version.outputs.VERSION }}" build.all
+          make -j2 \
+            XPKG_REG_ORGS="ghcr.io/${{ github.repository_owner }}" \
+            XPKG_REG_ORGS_NO_PROMOTE="ghcr.io/${{ github.repository_owner }}" \
+            BRANCH_NAME="main" \
+            VERSION="${{ steps.version.outputs.VERSION }}" \
+            build.all
         env:
           BUILD_ARGS: "--load"
 
       - name: Publish Artifacts
         run: |-
-          make -j2 REGISTRY_ORGS="" XPKG_REG_ORGS="ghcr.io/${{ github.repository_owner }}" XPKG_REG_ORGS_NO_PROMOTE="ghcr.io/${{ github.repository_owner }}" BRANCH_NAME="main" VERSION="${{ steps.version.outputs.VERSION }}" publish
-
-  mirror-to-upbound:
-    needs: publish-provider-package
-    runs-on: ubuntu-24.04
-    if: ${{ github.event.inputs.version != '' }}
-    steps:
-      - name: Setup crane
-        uses: imjasonh/setup-crane@6da1ae018866400525525ce74ff892880c099987 # v0.5
-
-      - name: Login to Upbound
-        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4
-        with:
-          registry: xpkg.upbound.io
-          username: ${{ secrets.XPKG_MIRROR_ACCESS_ID }}
-          password: ${{ secrets.XPKG_MIRROR_TOKEN }}
-
-      - name: Mirror to Upbound
-        run: |
-          crane copy ghcr.io/${{ github.repository }}:${{ github.event.inputs.version }} xpkg.upbound.io/lansweeper/provider-clickhouse:${{ github.event.inputs.version }} --allow-nondistributable-artifacts
+          make -j2 \
+            REGISTRY_ORGS="" \
+            XPKG_REG_ORGS="ghcr.io/${{ github.repository_owner }}" \
+            XPKG_REG_ORGS_NO_PROMOTE="ghcr.io/${{ github.repository_owner }}" \
+            BRANCH_NAME="main" \
+            VERSION="${{ steps.version.outputs.VERSION }}" \
+            publish
